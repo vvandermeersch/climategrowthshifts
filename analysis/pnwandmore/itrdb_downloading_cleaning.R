@@ -220,10 +220,10 @@ for(f in rwl_files){
 }
 # write.csv(match_idxs_all, '~/match_idxs_all.csv')
 
-# Deal with manual checks -- NOT PUSHED, need cleaning
-# source('manual_checks_final.R')
-# write.csv(match_idxs_all, '~/match_idxs_all.csv')
-# saveRDS(ringwidth_series, file.path(wd, 'input', 'itrdb', 'ringwidth_series_usonly_from1896_update19Apr2026.rds'))
+# Deal with manual checks -- WARNING, messy script, not very elegant
+source('manual_checks_final.R')
+write.csv(match_idxs_all, '~/match_idxs_all.csv')
+saveRDS(ringwidth_series, file.path(wd, 'input', 'itrdb', 'ringwidth_series_usonly_from1896_update19Apr2026.rds'))
 
 
 
