@@ -1,7 +1,7 @@
 data{
     int<lower=0> Nt; // total number of trees
     int<lower=0> Nf; // number of focal tree
-    int<lower=0> Nn; // number of neighboring trees
+    int<lower=0> Nn; // number of neighboring trees (falttened)
     int<lower=0> S; // number of species
     array[Nf] int<lower=0> N; // number of species around each focal tree
     array[Nt] int<lower=0> tree_sp; // tree species
@@ -31,12 +31,10 @@ transformed data {
 }
 
 parameters{
-    // another parameter h
+    // another parameter eta
+    real<lower=0> eta; // radius impact power on competition effect
     real<lower=0> sigma; //*standard deviation of tree growth
     real<lower=0,upper=1> k; // *strength of the species in competition
-    //array[S] real<lower=0> beta; // Impact of inter-species competition
-   // array[S] real<lower=0,upper=1> r; // scaling factor of basel area
-   //array[S] real<lower=1e-10> y0; // *baseline growth (mm)
 
    real log_y0_mu;
    real<lower=0> log_y0_tau;
@@ -71,15 +69,53 @@ transformed parameters{
     array[Nf] real mu;
 
     for (i in 1:Nf){
-        int len = end_idx[i]-start_idx[i]+1; // the length of bn and corrn for each focal tree 
-        vector[len] bn = segment(to_vector(b),start_idx[i],len); // the total BA of each neighboring species of each focal tree
-        vector[len] corrn = segment(to_vector(focal_corr),start_idx[i],len); // each focal tree's correlation with neighbours
-        baphy[i]=0;
-        for (t in 1:N[i]) {
-            //baphy[i] += bn[t]*pow(corrn[t],k);
-            baphy[i] += bn[t] * pow(fmax(corrn[t], 1e-2), k);
+        //int len = end_idx[i]-start_idx[i]+1; // the length of bn and corrn for each focal tree 
+        //vector[len] bn = segment(to_vector(b),start_idx[i],len); // the total BA of each neighboring species of each focal tree
+        //vector[len] corrn = segment(to_vector(focal_corr),start_idx[i],len); // each focal tree's correlation with neighbours
+
+        int len = focal_neighbor_end_idx[i]-focal_neighbor_start_idx[i]+1; // the length of bn and corrn for each focal tree 
+        array[len] int n_idx = segment(
+            neighbor_idx, focal_neighbor_start_idx[i], len
+        );
+
+        array[len] int nei_sp = tree_sp[n_idx];
+        vector[len] nei_ra = to_vector(ra[n_idx]);
+
+        array[len] int sorted_sp = sort_asc(nei_sp);
+        array[len] int temp;
+        int n_unique = 0;
+        for (j in 1:len) {
+            if (j == 1) {
+                n_unique += 1;
+                temp[n_unique] = sorted_sp[j];
+            } else if (sorted_sp[j] != sorted_sp[j - 1]) {
+                n_unique += 1;
+                temp[n_unique] = sorted_sp[j];
+            }
         }
-        competition[i]=beta[tree_sp[i]]*(baphy[i]-BA_compet0);
+        array[n_unique] int unique_sp = head(temp, n_unique); // unique neighboring species for i
+
+
+        //baphy[i]=0;
+        //for (t in 1:N[i]) {
+            //baphy[i] += bn[t] * pow(fmax(corrn[t], 1e-2), k);
+        //}
+
+        competition[i]=0;
+        for (t in 1:n_unique) {
+            int sp = unique_sp[t];
+            real corr1 = corr[tree_sp[focal_idx[i]],sp];
+            real ra_sum = 0;
+            for (h in 1:len) {
+                if (nei_sp[h]== sp) {
+                    ra_sum += pow(nei_ra[h],eta);
+            }
+            real ra_ratio = ra_sum*pow(corr1/corr0,k)/(N0*pow(r0,eta));
+            competition[i] += log(ra_ratio);
+            }
+
+        }
+        //competition[i]=beta[tree_sp[i]]*(baphy[i]-BA_compet0);//*
         avails[i]=(log(ra[i])-log(r0))*r[tree_sp[i]];
         mu[i]=log(y0[tree_sp[i]]) + avails[i]-competition[i];
     }
