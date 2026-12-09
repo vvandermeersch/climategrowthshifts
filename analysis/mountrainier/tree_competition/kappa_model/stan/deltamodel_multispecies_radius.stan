@@ -40,10 +40,6 @@ parameters{
    real<lower=0> log_y0_tau;
    array[S] real y0_raw;
 
-   real log_beta_mu;
-   real<lower=0> log_beta_tau;
-   array[S] real beta_raw;
-
    real logodds_r_mu;
    real<lower=0> logodds_r_tau;
    array[S] real logodds_r_raw;
@@ -51,12 +47,10 @@ parameters{
 
 transformed parameters{
     array[S] real<lower=1e-10> y0;
-    array[S] real<lower=0> beta;
     array[S] real<lower=0,upper=1> r;
 
     for (i in 1:S) {
         y0[i] = exp(log_y0_mu + y0_raw[i] * log_y0_tau);
-        beta[i] = exp(log_beta_mu + beta_raw[i] * log_beta_tau);
         r[i] = inv_logit(logodds_r_mu + logodds_r_tau * logodds_r_raw[i]);
     }
 
@@ -102,21 +96,21 @@ transformed parameters{
             }
         }
     
-        avails[i]=(log(ra[i])-log(r0))*r[tree_sp[i]];
-        mu[i]=log(y0[tree_sp[i]]) + avails[i]-competition[i];
+        avails[i] = (log(ra[focal_idx[i]]) - log(r0))
+            * r[tree_sp[focal_idx[i]]];
+
+        mu[i] = log(y0[tree_sp[focal_idx[i]]])
+                + avails[i] - competition[i];
     }
 }
 
 model{
     sigma ~ normal(0, 0.095 / 2.57);
+    eta ~ normal(2, 0.5);
 
     log_y0_mu ~ normal(0.9,0.4);
     log_y0_tau ~ normal(0,0.4);
     y0_raw ~ std_normal();
-
-    log_beta_mu ~ normal(-3.8,log(1.8));
-    log_beta_tau ~normal(0,log(1.3)); 
-    beta_raw ~ std_normal();// ** these priors make sense? 
 
     logodds_r_mu ~ normal(0.67,0.9);
     logodds_r_tau ~ normal(0,0.1);
