@@ -47,11 +47,11 @@ parameters{
 
 transformed parameters{
     array[S] real<lower=1e-10> y0;
-    array[S] real<lower=0,upper=1> r;
+    array[S] real<lower=0,upper=1> gamma;
 
     for (i in 1:S) {
         y0[i] = exp(log_y0_mu + y0_raw[i] * log_y0_tau);
-        r[i] = inv_logit(logodds_r_mu + logodds_r_tau * logodds_r_raw[i]);
+        gamma[i] = inv_logit(logodds_r_mu + logodds_r_tau * logodds_r_raw[i]);
     }
 
     
@@ -97,7 +97,7 @@ transformed parameters{
         }
     
         avails[i] = (log(ra[focal_idx[i]]) - log(r0))
-            * r[tree_sp[focal_idx[i]]];
+            * gamma[tree_sp[focal_idx[i]]];
 
         mu[i] = log(y0[tree_sp[focal_idx[i]]])
                 + avails[i] - competition[i];
